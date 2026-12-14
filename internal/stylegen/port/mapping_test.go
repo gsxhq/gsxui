@@ -50,6 +50,9 @@ func TestIgnored(t *testing.T) {
 		{"cn-select-value-aria", true},
 		{"cn-select-item-aria", true},
 		{"cn-radio-group-item-aria", true},
+		{"cn-command-item-ui-sdk", true},
+		{"cn-command-shortcut-ui-sdk", true},
+		{"cn-button-group-orientation-horizontal-ui-sdk", true},
 		{"cn-select-value", false},
 		{"cn-accordion-trigger", false},
 	}
