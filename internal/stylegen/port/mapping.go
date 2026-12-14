@@ -65,18 +65,27 @@ func SectionComponent(mark string) (component string, ok bool) {
 	return strings.ToLower(strings.ReplaceAll(mark, " ", "-")), true
 }
 
-// Ignored reports classes skipped by policy: React-Aria's shadow rules.
-// These duplicate a component's primary rules under React Aria's own
-// data-* attribute vocabulary (data-selected instead of data-checked, and
-// so on) rather than Tailwind's native data-[attr=value] arbitrary variant,
-// so they carry no information the primary rule doesn't already have. They
-// appear both inline within a component's own MARK section (e.g. Select's
-// cn-select-value-aria, cn-select-item-aria, cn-select-empty-aria) and in
-// the trailing "React Aria" section (already excluded by SectionComponent
-// above) — matching by suffix catches both regardless of which section a
-// rule physically lives in.
+// Ignored reports classes skipped by policy: the per-base shadow rules.
+// These duplicate a component's primary rules under one base library's own
+// data-* attribute vocabulary (React Aria's data-selected instead of
+// data-checked, UI SDK's data-highlighted instead of data-selected and
+// data-[selected] instead of data-active) rather than Tailwind's native
+// data-[attr=value] arbitrary variant, so they carry no information the
+// primary rule doesn't already have. They appear both inline within a
+// component's own MARK section (e.g. Select's cn-select-value-aria,
+// cn-select-item-aria, cn-select-empty-aria; Command's
+// cn-command-item-ui-sdk) and in a trailing per-base section (already
+// excluded by SectionComponent above) — matching by suffix catches both
+// regardless of which section a rule physically lives in.
+//
+// The one -ui-sdk rule that is NOT a pure vocabulary restatement is
+// cn-button-group-orientation-{horizontal,vertical}-ui-sdk, which adds a
+// :not([popover]) guard to the last-child corner restore because UI SDK's
+// popups render in place. Upstream left the shared rule unguarded, so the
+// guard is base-specific and stays out of this port; see `## button-group`
+// in docs/jsx-parity.md for the standing note.
 func Ignored(class string) bool {
-	return strings.HasSuffix(class, "-aria")
+	return strings.HasSuffix(class, "-aria") || strings.HasSuffix(class, "-ui-sdk")
 }
 
 // styleInvariantComponents take the same recipe in every style: no upstream

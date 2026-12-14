@@ -142,6 +142,61 @@ checkout.
   `## input-group`'s own 2026-11-23 FIX entry. The by-name and variant-agnostic
   comparisons were re-run alongside it over all 440 sheets and surfaced nothing
   new beyond that entry.
+- VERIFIED (2026-12-14, pin `ac60ef5c` vs upstream HEAD `c666d3cf`): re-ran the
+  drift diff. `apps/v4/registry/new-york-v4/` is byte-unchanged across
+  `bfa64ff4..c666d3cf`, and `apps/v4/registry/bases/` is purely additive across
+  it (155 new files, 0 deletions — the whole new `ui-sdk` base). For the FIRST
+  time since the pin was taken, `apps/v4/registry/styles/` is NOT purely
+  additive: `ac60ef5c..HEAD` now reads 760 insertions and **17 deletions**,
+  where every earlier pass recorded 0. All 17 are rule MODIFICATIONS, in three
+  families, from two commits (`05e73464` "feat: add UI SDK as a base" and
+  `db0811db` "fix(ui-sdk): keep addon popups from restyling InputGroup or
+  taking its clicks"):
+  - `.cn-input-group`, all 8 sheets: every `:has()` focus-visible, aria-invalid
+    and disabled STATE hook gained a `[&:not(:has([popover] …))]` guard. This is
+    the one of the three that reaches this port, and it is ported here — gsxui's
+    overlays are native `popover="auto"` elements that render IN PLACE, exactly
+    the architecture upstream wrote the guard for. See `## input-group`'s own
+    2026-12-14 PORT entry.
+  - `.cn-item-size-xs`, all 8 sheets: gained
+    `in-data-[slot=menu-content]:p-0` beside the existing
+    `in-data-[slot=dropdown-menu-content]:p-0`. `menu-content` is the
+    `@ui-sdk/react` package's own slot name (it appears in no vendored
+    `bases/*/ui/*.tsx`) for the role gsxui calls `dropdown-menu-content`, whose
+    `[[data-gsxui-slot-dropdown-menu-content]_&]:p-0` every
+    `registry/styles/*/item.css` already carries. Same role, already covered; no
+    gsxui element can ever carry a `menu-content` slot. No change.
+  - `.cn-label`, `style-sera.css` only: gained `peer-data-[slot=radio]:text-sm`
+    beside the existing `peer-data-[slot=radio-group-item]:text-sm` — again the
+    `@ui-sdk/react` package's own name for the control Radix calls
+    `radio-group-item`. `registry/styles/sera/label.css` already translates that
+    Radix name onto `peer-[[data-gsxui-slot-radio]]:text-sm`, which is exactly
+    the slot gsxui's own native radio carries. Already covered. No change.
+  Upstream also introduced a new per-base suffix family, `-ui-sdk`, that
+  `port.Ignored` did not know about, so `stylegen port --style all --dry-run`
+  reported `unmapped=30` for the first time (`cn-command-item-ui-sdk`,
+  `cn-command-shortcut-ui-sdk`, `cn-button-group-orientation-horizontal-ui-sdk`
+  and its vertical twin, across the sheets that carry them). These are the same
+  shadow-rule shape as `-aria` — one base's own data-* vocabulary restating a
+  primary rule (`data-highlighted` for `data-selected`, `data-[selected]` for
+  `data-active`) — so `Ignored` now matches both suffixes and the gate reads
+  `written=440 carried=1648 unmapped=0 skipped=64` again. The ONE `-ui-sdk` rule
+  that is not a pure restatement is recorded under `## button-group`.
+  Independently of the diff, the by-name `.cn-*` -> `.gsxui-recipe-*` comparison
+  and the variant-agnostic base-utility comparison were both re-run over all 440
+  sheets, and a THIRD sweep was added for this pass's own blind spot: upstream
+  base-utility VALUES that vary across the 8 styles while this port's are
+  UNIFORM in all 8 — the signature of a token carried from a `new-york-v4` cva
+  map instead of ported from the per-style sheets, which a one-style-at-a-time
+  comparison can never see. Six candidates fell out. Three resolve to ledgered
+  ADAPTs (calendar's dropped `caption_label`, scroll-area's unshipped Radix
+  thumb, sheet-close's `right-*` -> `end-*` translation) and the other three are
+  one real drift, fixed here: see `## sidebar`'s own 2026-12-14 FIX entry. Two
+  further differences were found and deliberately left alone as upstream
+  inconsistencies rather than drift — see `## select`'s and `## sidebar`'s own
+  2026-12-14 NOTE entries. The pin is again deliberately NOT advanced: all three
+  changed upstream rule families are ported or resolved individually above, and
+  nothing else gsxui ports has moved.
 - NOTE (do not re-port to fix drift): `stylegen port` is a bootstrapping tool,
   not an idempotent regenerator. Its carry policy works at whole-rule
   granularity, so re-running it over today's tree silently drops the
@@ -351,6 +406,27 @@ checkout.
   what distinguishes this from a deliberate drop. `sm` added to the existing
   selector list rather than ported onto the per-style recipes, matching how
   this file already handles the other three sizes.
+
+- NOTE (upstream's `-ui-sdk` popover guard is deliberately not ported,
+  2026-12-14): `05e73464` added
+  `.cn-button-group-orientation-{horizontal,vertical}-ui-sdk`, the one rule in
+  the whole new `-ui-sdk` suffix family that is NOT a pure data-* vocabulary
+  restatement. It re-states the last-child corner restore with a
+  `:not([popover])` guard on both the subject and the sibling test
+  (`[&>[data-slot]:not([popover]):not(:has(~[data-slot]:not([popover])))]:rounded-r-lg!`)
+  so a popup rendered in place inside the group cannot be mistaken for its last
+  button and steal the trailing corners. Upstream left the SHARED
+  `.cn-button-group-orientation-*` rules unguarded and scoped the guard to one
+  base, so by this port's own suffix policy (`port.Ignored`, which now covers
+  `-ui-sdk` as well as `-aria`) it stays out of the recipe — unlike
+  `.cn-input-group`'s guard from `db0811db`, which upstream put in the SHARED
+  rules and this port therefore carries (see `## input-group`'s 2026-12-14 PORT
+  entry). Recorded rather than silently dropped because gsxui's native
+  `popover="auto"` overlays render in place exactly as UI SDK's do, so the same
+  exposure exists here — in `assets/css/styles/default.css`'s `@layer utilities`
+  corner-geometry bump rather than in a recipe, per the `size="sm"` FIX above.
+  Whether to guard it is a maintainer call on an upstream inconsistency between
+  its own bases, not drift against a settled reference.
 
 ## calendar
 - ADAPT (react-day-picker is not vendored — the month engine is ours): shadcn's `calendar.tsx` (`docs/superpowers/plans/2026-07-25-calendar-source-map.md`) wraps `react-day-picker`'s `DayPicker`, which owns date math, selection, and keyboard behavior internally. gsxui has no equivalent dependency to wrap, so `monthGrid` — the 42-cell six-week grid builder — is a from-scratch Go implementation in `ui/calendar.gsx`, with a byte-for-byte JS twin in `ui/calendar.js` (same contract, same UTC-throughout arithmetic, month 0-based in JS to match `Date`'s own convention). JavaScript constructs UTC dates through `utcDate`/`setUTCFullYear`, not `Date.UTC`: ECMAScript remaps numeric years 0–99 to 1900–1999, while Go preserves the exact year. The two must produce identical grids for the same `(year, month, weekStartsOn)` input — `jstest/specs/calendar.spec.ts`'s `"Go and JS agree on …"` tests (a family covering 28-day February, leap February, a month starting exactly on the week start, a month needing all 6 rows, a year boundary, and exact years 0000/0099, plus dedicated loaded/loaded-range variants for selection, disabled rules, and range flags) navigate client-side to a month and diff the resulting 42-cell state against the server's own render of that same month. This is the single largest risk this port carries (Task 6 review, fix round 1: an init-time repaint bug once made every agreement test compare JS to JS, masking a real JS-only `monthGrid` off-by-one for a full review round) and the reason the test exists at all, rather than trusting the two implementations to stay in sync by inspection.
@@ -589,6 +665,37 @@ The Base UI (`@base-ui/react`) filtered listbox (`registry/new-york-v4/ui/combob
   `.cn-*` to `.gsxui-recipe-*` BY NAME, and `cn-input-group-input` has no
   same-named recipe slot (gsxui calls it `input-group-control`), so the rule was
   never compared at all.
+
+- PORT (2026-12-14, upstream `db0811db`): upstream guarded every one of
+  `.cn-input-group`'s `:has()` STATE hooks against a nested popover, in all 8
+  sheets — `has-[…:focus-visible]:X` became
+  `has-[…:focus-visible]:[&:not(:has([popover] …:focus-visible))]:X`, and the
+  same for the two `aria-invalid` hooks and the three `has-disabled` ones
+  (luma/maia/mira/rhea/vega carry 7 such hooks, lyra/nova 10, sera 3 — sera has
+  no disabled or ring hooks at all, only its three `border-b-*` ones). Upstream's
+  own rationale — "UI SDK popups render in place, so a popover opened from an
+  InputGroupAddon sits inside the group. Its fields matched the group's `:has()`
+  focus, invalid and disabled hooks" — describes gsxui exactly: every gsxui
+  overlay is a native `popover="auto"` element that stays a DOM descendant of
+  wherever it is composed (`ui/popover.gsx`, `ui/dropdown-menu.gsx`,
+  `ui/select.gsx`), so a Popover/DropdownMenu/Select opened from an
+  `InputGroupAddon` puts its own controls inside the group's `:has()` reach. A
+  disabled item, an `aria-invalid` field, or merely keyboard-focusing a control
+  in that popup lit the whole input group's focus/invalid/disabled chrome. The
+  guard is in fact MORE load-bearing here than in upstream's own default base,
+  where Radix portals the popup out of the subtree and the guard is inert.
+  Ported into all 8 `registry/styles/*/input-group.css` with this port's two
+  standing selector spellings: `[data-slot=input-group-control]` ->
+  `[data-gsxui-slot-input-group-control]`, and upstream's
+  `[data-slot][aria-invalid=true]` -> this port's existing `[aria-invalid=true]`.
+  The STRUCTURAL hooks upstream left unguarded are unguarded here too
+  (`has-[textarea]:*`, `has-[>[data-align=…]]:*`, `has-[>textarea]:h-auto`) — a
+  popover inside the group should not restyle its state, but it also must not
+  change which structural arm applies. Upstream's other half,
+  `bases/ui-sdk/ui/input-group.tsx`'s click-handoff skip, has no counterpart
+  here: this port has no addon `onClick` at all (see the GAP above).
+  No gsxui example composes an overlay inside an addon today, so no visual
+  baseline moves; the fix is to the contract a caller's own composition meets.
 
 ## item
 - FIX (`role="listitem"`, issue #47): `ItemGroup` is `role="list"` and shadcn's `Item` has no role, so the list owned each Item's buttons directly (`aria-required-children`). `ItemGroup` marks the render `ctx` and an `Item` under it renders `role="listitem"`; a standalone Item, or one nested in a grouped Item's content, renders none (`aria-required-parent`). A caller's `role` replaces it.
@@ -900,6 +1007,24 @@ The custom Radix listbox (distinct from `## native-select`, which ships the styl
 - ADAPT (`data-disabled="true"` vs Radix's bare `data-disabled=""`): a disabled `SelectItem` stamps `data-disabled="true"` (gsx's conditional-attribute form) plus `aria-disabled="true"`; Radix stamps `data-disabled=""`. The `data-[disabled]` presence selector matches either, and `select.js`'s `"disabled" in item.dataset` check works the same — a value difference with no behavioral effect. Enabled items carry neither attribute (correct `data-[disabled]` presence semantics, unlike an always-rendered `data-disabled="false"`).
 - ADAPT (pointer-type-aware activation): mouse selects on `pointerup` (Radix's snappier path; a `suppressClick` flag + `setTimeout(…, 0)` reset stops the trailing `click` from double-firing and never leaves the flag stale); touch/pen fall through to `click`; keyboard `Enter`/`Space` select via the content keydown handler. `gsxui:select` (with `{ value }`) is emitted on the root for every selection path.
 - Registry: `select.gsx` imports `ui/icon` (SelectTrigger's `ChevronDown`, SelectItem's `Check`) — `registry.Deps("select") == ["icon"]`, the second `select → icon` edge the controls map called out (alongside `native-select`'s pre-existing one). `HasJS("select")` is true (`ui/select.js`); `native-select` remains JS-free.
+
+- NOTE (`SelectGroup` carries no rule, 2026-12-14): upstream's
+  `.cn-select-group` is `scroll-my-1 p-1` in all 8 sheets, and this port has no
+  `group` slot at all — `registry/canonical/shapes/select.go`'s own header
+  records the omission ("Slots with no rule in default.css at all
+  (select-bridge, select-group) carry no accessor — nothing to migrate"), which
+  was a statement about this port's pre-recipe CSS rather than a finding about
+  upstream. The `p-1` half is already on the root here: upstream's
+  `new-york-v4/ui/select.tsx` puts `p-1` on a separate `SelectPrimitive.Viewport`
+  element that this port has no counterpart for, and
+  `.gsxui-recipe-select-content` carries that `p-1` instead, so an ungrouped
+  Select matches. What a GROUPED Select misses is the group's own nested `p-1`
+  (upstream insets grouped items 0.5rem from the content edge, this port
+  0.25rem) and its `scroll-my-1` scroll margin. Left alone deliberately: closing
+  it means declaring a new shape slot plus a rule in all 8 sheets and in
+  `internal/stylecontract`'s pinned Select axis, which is a structural change
+  rather than the value/selector correction a parity pass carries, and the
+  omission is recorded in source. Flagged for a maintainer decision.
 
 ## table
 - NOTE: `Table` renders a scroll-container `<div data-slot="table-container">` wrapping `<table data-slot="table">`, matching shadcn's structure exactly. Fallthrough `attrs` land on the `<table>` element (where shadcn's `{...props}` lands), not the container div — the container is purely structural scroll-wrapping and has no props of its own in the source either.
@@ -2250,6 +2375,47 @@ The custom Radix listbox (distinct from `## native-select`, which ships the styl
   reintroduce it. The sibling `:hover~&` variant in the same two rules
   already used `accent-foreground`; only the `[data-active]~&` variants
   were wrong.
+
+- FIX (`SidebarMenuButton` size metrics in luma/maia/sera, 2026-12-14 — a real
+  drift, not a ledgered divergence): all 8 `registry/styles/*/sidebar.css`
+  carried the SAME three heights on `.gsxui-recipe-sidebar-menu-button` —
+  `h-8`, `data-[size=sm]:h-7`, `data-[size=lg]:h-12` — which are
+  `registry/new-york-v4/ui/sidebar.tsx`'s own cva `size` map verbatim
+  (`default: "h-8 text-sm"`, `sm: "h-7 text-xs"`,
+  `lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!"`), not the per-style
+  sheets' own figures. Upstream's sheets split on this axis:
+  `.cn-sidebar-menu-button-size-{default,sm,lg}` is `h-8`/`h-7`/`h-12` in
+  lyra/mira/nova/rhea/vega but `h-9`/`h-8`/`h-14` in luma/maia/sera — the three
+  roomier styles, which also agree with each other on every other sidebar
+  metric. Every luma, maia and sera sidebar row therefore rendered one density
+  step tighter than upstream at ALL THREE sizes (2rem/1.75rem/3rem instead of
+  2.25rem/2rem/3.5rem), the default size included, so a plain
+  `SidebarMenuButton` in those three styles was 4px short. Corrected in those
+  three sheets only; the other five already matched. Checked alongside and
+  needing no change: the accompanying `text-*` tokens (upstream's per-style
+  `text-sm`/`text-xs` already agree with each sheet's own base `text-*` plus
+  this port's `data-[size=sm]:text-xs`), and `.cn-sidebar-menu-sub-button`'s own
+  size rules, which are `h-7` in all 8 upstream styles and match here.
+  `ui/sidebar.gsx` is unchanged because nova — `stylegen.DefaultStyle` — is one
+  of the five that already matched, which is also why no amount of looking at
+  the shipped default style could have surfaced this. Per `## upstream style
+  pin`'s standing rule that `new-york-v4`'s legacy class lists are NOT the
+  presentation reference (`bases/*/ui/*.tsx` carry only `cn-*` markers), the
+  sheets win. Found by the vary-across-styles sweep described in that section's
+  2026-12-14 VERIFIED entry; invisible to the by-name and variant-agnostic
+  passes, which compare one style at a time and so cannot see that a per-style
+  axis has collapsed onto a single carried value.
+- NOTE (rhea's `hsl()`-wrapped outline shadow is deliberately not followed,
+  2026-12-14): `style-rhea.css`'s `.cn-sidebar-menu-button-variant-outline`
+  reads `shadow-[0_0_0_1px_hsl(var(--sidebar-border))]` and
+  `hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]`, where all 7 other
+  sheets and `new-york-v4/ui/sidebar.tsx` itself use the bare
+  `shadow-[0_0_0_1px_var(--sidebar-border)]` form this port carries in all 8.
+  The `hsl()` wrapper is a Tailwind-v3-era artifact: `--sidebar-border` is an
+  `oklch()` value in every v4 theme (`assets/css/themes/default.css` included),
+  so `hsl(oklch(…))` is invalid and the declaration is dropped by the parser —
+  following rhea here would REMOVE the outline variant's 1px ring rather than
+  match it. Kept as-is; this is an upstream bug in one sheet, not drift.
 
 ## chart
 - ADAPT (engine substitution, credited, pinned SHA): shadcn's `chart.tsx` is
