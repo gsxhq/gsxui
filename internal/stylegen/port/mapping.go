@@ -65,18 +65,36 @@ func SectionComponent(mark string) (component string, ok bool) {
 	return strings.ToLower(strings.ReplaceAll(mark, " ", "-")), true
 }
 
-// Ignored reports classes skipped by policy: React-Aria's shadow rules.
-// These duplicate a component's primary rules under React Aria's own
-// data-* attribute vocabulary (data-selected instead of data-checked, and
-// so on) rather than Tailwind's native data-[attr=value] arbitrary variant,
-// so they carry no information the primary rule doesn't already have. They
-// appear both inline within a component's own MARK section (e.g. Select's
-// cn-select-value-aria, cn-select-item-aria, cn-select-empty-aria) and in
-// the trailing "React Aria" section (already excluded by SectionComponent
-// above) — matching by suffix catches both regardless of which section a
-// rule physically lives in.
+// Ignored reports classes skipped by policy: per-base shadow rules, which
+// duplicate a component's primary rule under one specific upstream base's
+// own attribute vocabulary rather than carrying presentation of their own.
+// Two suffix families qualify.
+//
+// "-aria" is React-Aria's: those rules restate a component's primary rules
+// under React Aria's data-* vocabulary (data-selected instead of
+// data-checked, and so on) rather than Tailwind's native data-[attr=value]
+// arbitrary variant, so they carry no information the primary rule doesn't
+// already have. They appear both inline within a component's own MARK
+// section (e.g. Select's cn-select-value-aria, cn-select-item-aria,
+// cn-select-empty-aria) and in the trailing "React Aria" section (already
+// excluded by SectionComponent above) — matching by suffix catches both
+// regardless of which section a rule physically lives in.
+//
+// "-ui-sdk" is the same shape for the UI SDK base upstream added in
+// shadcn-ui/ui#12942 (2026-12): a third base alongside radix and
+// new-york-v4, whose primitives stamp their own slot names
+// (data-slot="radio", data-slot="menu-content", …) and whose popups render
+// in place rather than through a Portal. Its rules — today
+// cn-button-group-orientation-{horizontal,vertical}-ui-sdk,
+// cn-command-{item,shortcut}-ui-sdk and, inside the already-ignored
+// "React Aria" section, cn-tabs-trigger-ui-sdk — re-state geometry the
+// plain rule already carries, keyed off that base's own markup
+// (`[popover]` descendants, `data-selected`), and name slots no gsxui shape
+// declares. gsxui's structural reference is new-york-v4/radix, so the plain
+// rule is the one to port; without this arm all 30 of them report as
+// unmapped and mask a real gap behind the noise.
 func Ignored(class string) bool {
-	return strings.HasSuffix(class, "-aria")
+	return strings.HasSuffix(class, "-aria") || strings.HasSuffix(class, "-ui-sdk")
 }
 
 // styleInvariantComponents take the same recipe in every style: no upstream

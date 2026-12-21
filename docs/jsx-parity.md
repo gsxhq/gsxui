@@ -142,6 +142,50 @@ checkout.
   `## input-group`'s own 2026-11-23 FIX entry. The by-name and variant-agnostic
   comparisons were re-run alongside it over all 440 sheets and surfaced nothing
   new beyond that entry.
+- VERIFIED (2026-12-21, pin `ac60ef5c` vs upstream HEAD `b37b8de8`): re-ran the
+  drift diff over `bfa64ff4..b37b8de8` (80 commits). `apps/v4/registry/new-york-v4/`
+  — the structural reference — is byte-unchanged. `apps/v4/registry/bases/` is
+  purely additive, and all 155 added files are ONE new base, `bases/ui-sdk/`
+  (shadcn-ui/ui#12942): a third base alongside radix and new-york-v4, not an edit
+  to either. `apps/v4/registry/styles/` is the first NON-additive move since the
+  pin was taken — 142 insertions and 17 deletions, where every earlier pass in
+  this range recorded 0 deletions — so the by-name `.cn-*` -> `.gsxui-recipe-*`
+  comparison was run over all 8 sheets and every one of the 17 touched rules
+  resolved by hand. They are exactly three families:
+  (1) 30 new `-ui-sdk`-suffixed rules (`cn-button-group-orientation-*-ui-sdk`,
+  `cn-command-{item,shortcut}-ui-sdk`, and nova's `cn-tabs-trigger-ui-sdk` inside
+  the already-ignored "React Aria" section) — the new base's shadow rules, keyed
+  off slot names no gsxui shape declares. `port.Ignored` now skips the `-ui-sdk`
+  suffix the same way it has always skipped `-aria`, with the same rationale and
+  the same per-rule test coverage; before that arm they were 30 of 30 unmapped
+  entries, and `stylegen port --style all --dry-run` against HEAD is back to
+  `written=440 carried=1648 unmapped=0 skipped=64`.
+  (2) `.cn-input-group`'s nested-popover state guard in all 8 sheets (the 8
+  input-group deletions plus their replacements) — a REAL drift for gsxui, for a
+  reason the commit subject hides: see `## input-group`'s own 2026-12-21 PORT and
+  WHY IT APPLIES HERE entries. Ported in this pass.
+  (3) two additions that are already covered by gsxui's own slot naming and need
+  no change. `.cn-item-size-xs` gained `in-data-[slot=menu-content]:p-0` in all 8
+  sheets (the 8 item deletions plus replacements): `menu-content` is the ui-sdk
+  base's unified name for the one `menu` primitive that backs its dropdown,
+  context-menu and menubar, and gsxui — following radix — keeps three separate
+  slots and already carries the `dropdown-menu-content` arm upstream's plain rule
+  has; no gsxui element stamps `menu-content` (grep over `ui/`, `registry/`,
+  `assets/` is empty), so porting it would ADD a selector the radix reference does
+  not have. sera's `.cn-label` gained `peer-data-[slot=radio]:text-sm` (the 17th
+  deletion): `radio` is the ui-sdk primitive's own slot name for what radix calls
+  `radio-group-item`, and `registry/styles/sera/label.css` already carries
+  `peer-[[data-gsxui-slot-radio]]:text-sm` — gsxui's radio IS stamped
+  `data-gsxui-slot-radio` (`ui/radio.gsx:34`), the standing `Radio Group` ->
+  `radio` shape rename — so the new token resolves to a selector this port
+  already emits. Note upstream gave its `radio` arm only `text-sm`, not the
+  `font-normal`/`normal-case`/`tracking-normal` triple its `radio-group-item` arm
+  carries; gsxui's single arm keeps all four, matching the radix base exactly,
+  and that upstream inconsistency between its own two bases is not gsxui's to
+  reconcile.
+  The pin is therefore again deliberately NOT advanced — the drift this pass
+  fixes predates nothing and the re-port the NOTE below rules out is still ruled
+  out.
 - NOTE (do not re-port to fix drift): `stylegen port` is a bootstrapping tool,
   not an idempotent regenerator. Its carry policy works at whole-rule
   granularity, so re-running it over today's tree silently drops the
@@ -589,6 +633,47 @@ The Base UI (`@base-ui/react`) filtered listbox (`registry/new-york-v4/ui/combob
   `.cn-*` to `.gsxui-recipe-*` BY NAME, and `cn-input-group-input` has no
   same-named recipe slot (gsxui calls it `input-group-control`), so the rule was
   never compared at all.
+- PORT (nested-popover state exclusion, 2026-12-21, upstream `db0811db`
+  "fix(ui-sdk): keep addon popups from restyling InputGroup or taking its
+  clicks", shadcn-ui/ui#13052, fixes #12990): upstream wrapped every one of
+  `.cn-input-group`'s `:has()` STATE hooks — focus-visible, aria-invalid and
+  disabled — in a `[&:not(:has([popover]_<same-selector>))]` guard, in all 8
+  sheets, so a field inside a nested `[popover]` no longer drives the group's
+  own ring/tint. Ported here as 58 guarded tokens (luma 7, lyra 10, maia 7,
+  mira 7, nova 10, rhea 7, sera 3, vega 7 — a 1:1 match with upstream's own
+  per-style counts) through this port's two standing input-group translations:
+  `[data-slot=input-group-control]` -> `[data-gsxui-slot-input-group-control]`
+  inside the guard as well as outside it, and `[data-slot][aria-invalid=true]`
+  -> `[aria-invalid=true]` (gsxui's slots are presence attributes, so there is
+  no single `[data-slot]` attribute for the first half of upstream's compound
+  to match — the same drop the unguarded tokens already carried).
+  `has-disabled:[&:not(:has([popover]_:disabled))]` needs no translation.
+  Only the state hooks are guarded; the layout `has-[>[data-align=*]]:*`
+  family and `[[data-gsxui-slot-combobox-content]_&]:focus-within:*` are
+  untouched, matching upstream's own token-by-token placement.
+- WHY IT APPLIES HERE (not a ui-sdk-only fix, despite the commit's subject):
+  the bug upstream describes is specific to popups that render IN PLACE —
+  "UI SDK popups render in place, so a popover opened from an InputGroupAddon
+  sits inside the group" — and is inert under a Portal, which is why the radix
+  base never showed it. gsxui is on the in-place side of that split BY
+  DESIGN: `## animations`' own NOTE and the README's native-first list record
+  that dropdown, context-menu, popover, hover-card and tooltip trade Radix's
+  Portal for the native popover API, so their content elements carry a real
+  `popover` attribute and stay DOM descendants of wherever they are authored.
+  `:has()` does not stop at the top layer, so an `InputGroupAddon` holding any
+  of those five lights the whole group's focus ring, destructive ring or
+  disabled tint from a control in the popup — upstream's exact #12990. That
+  also makes `[popover]` the literal right selector here rather than an
+  adapted one. Upstream put the guard in the shared `.cn-input-group` rule
+  (NOT a `-ui-sdk` suffixed rule), so it is in scope for every base by
+  upstream's own slotting, not just the one that surfaced it.
+- Verified against real Tailwind output: the three guard families compile to
+  `:has(:is([data-gsxui-slot-input-group-control]:focus-visible)):not(:has([popover] [data-gsxui-slot-input-group-control]:focus-visible))`,
+  `:has(:is([aria-invalid=true])):not(:has([popover] [aria-invalid=true]))`
+  and `:has(:disabled):not(:has([popover] :disabled))` — the intended
+  semantics, with the guard as a same-element `:not()` that cannot change
+  specificity-ordering against a caller's own utility beyond the `:has()` the
+  token already carried. Generated output refreshed with `make generate`.
 
 ## item
 - FIX (`role="listitem"`, issue #47): `ItemGroup` is `role="list"` and shadcn's `Item` has no role, so the list owned each Item's buttons directly (`aria-required-children`). `ItemGroup` marks the render `ctx` and an `Item` under it renders `role="listitem"`; a standalone Item, or one nested in a grouped Item's content, renders none (`aria-required-parent`). A caller's `role` replaces it.
