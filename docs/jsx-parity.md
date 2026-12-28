@@ -142,6 +142,89 @@ checkout.
   `## input-group`'s own 2026-11-23 FIX entry. The by-name and variant-agnostic
   comparisons were re-run alongside it over all 440 sheets and surfaced nothing
   new beyond that entry.
+- VERIFIED (2026-12-28, pin `ac60ef5c` vs upstream HEAD `7d685c2b`): re-ran the
+  drift diff. `apps/v4/registry/new-york-v4/` and the three bases gsxui has ever
+  read from — `bases/radix/`, `bases/base/`, `bases/aria/` — are ALL
+  byte-unchanged across `bfa64ff4..7d685c2b` (`git diff --stat` empty for each),
+  so the structural reference has not moved. `apps/v4/registry/styles/` HAS moved,
+  and for the first time since the pin was taken it moved NON-ADDITIVELY: all 8
+  sheets changed (+142/-17), and every one of the 17 deletions belongs to a single
+  commit, `db0811d` "fix(ui-sdk): keep addon popups from restyling InputGroup or
+  taking its clicks" (#13052). Across the whole pin range the styles tree now
+  reads 760 insertions / 17 deletions, those 17 being exactly this one commit's.
+  The range's other relevant commit is `05e7346` "feat: add UI SDK as a base",
+  which adds `apps/v4/registry/bases/ui-sdk/` — a FOURTH base alongside
+  radix/base/aria (155 files, purely additive, no gsxui counterpart; gsxui follows
+  radix). The four resulting classes of style-sheet change resolve as:
+  (1) a new `-ui-sdk` SUFFIX FAMILY of per-base shadow rules —
+  `cn-button-group-orientation-{horizontal,vertical}-ui-sdk` (6 styles),
+  `cn-command-item-ui-sdk`/`cn-command-shortcut-ui-sdk` (7 styles) and nova's
+  `cn-tabs-trigger-ui-sdk`. These are the exact analogue of the `-aria` family
+  `port.Ignored` has always skipped (a base whose primitives expose a different
+  attribute vocabulary gets a suffixed duplicate of a rule that already exists
+  unsuffixed), so `Ignored` is extended to the `-ui-sdk` suffix here — the ONE
+  mapping-table change this pass makes, and what restores
+  `stylegen port --style all --dry-run` over HEAD to
+  `written=440 carried=1648 unmapped=0 skipped=64` (it reported `unmapped=30`
+  before, every entry one of these rules).
+  (2) `.cn-item-size-xs` in all 8 gains `in-data-[slot=menu-content]:p-0`
+  alongside its existing `in-data-[slot=dropdown-menu-content]:p-0`.
+  `menu-content` is ui-sdk's single unified Menu slot; gsxui's menus each carry
+  their own marker (`dropdown-menu-content`, `context-menu-content`,
+  `menubar-content`, `navigation-menu-content`) and nothing in this port ever
+  stamps a bare `menu-content`, so the added token has no counterpart to port.
+  (3) sera's `.cn-label` gains `peer-data-[slot=radio]:text-sm` — upstream adding
+  ui-sdk's radio slot NAME next to radix's `radio-group-item`, not a new value.
+  This port already resolves that pair to its own single `radio` slot
+  (`sectionComponentOverrides`' one entry), so sera's recipe has carried
+  `peer-[[data-gsxui-slot-radio]]:text-sm` all along and the addition is a
+  duplicate of what is already here. (Upstream added only the `text-sm` arm for
+  the new name, not the `font-normal`/`normal-case`/`tracking-normal` arms its
+  `radio-group-item` sibling has — an upstream inconsistency with nothing to
+  mirror, since this port emits one name for both.)
+  (4) `.cn-input-group` in all 8 — the one real port, taken here; see
+  `## input-group`'s own 2026-12-28 PORT entry.
+  Independently of the diff, the by-name `.cn-*` -> `.gsxui-recipe-*` comparison
+  was re-run over all 440 sheets variant-agnostically (base utility + value, which
+  is what catches a token ported to the right slot with the wrong value). After
+  suppressing tokens the same component re-slots elsewhere in its own sheet and
+  those retained in `assets/css/` or stamped as literals in `ui/`/
+  `registry/canonical/`, 28 rules still showed a residual difference, and every
+  one resolves to a ledgered ADAPT or a slot/prop this port does not ship —
+  spot-verified case by case rather than assumed: alert's `relative`/`pr-18`
+  (both gated on `has-data-[slot=alert-action]`, a slot gsxui has none of),
+  alert-dialog header/title's `grid-rows-[auto_auto_1fr]`/`gap-x-*`/`col-start-2`
+  (the unshipped `alert-dialog-media` column) and mira content's `max-w-64`
+  plus switch's `h-[14px] w-[24px]` (both the unshipped `size="sm"` arm — this
+  port takes the `data-[size=default]:` values), accordion-content's
+  `animate-accordion-{down,up}` (the native `<details>` ADAPT), combobox-list's
+  `var(--available-height)` and `no-scrollbar` (standing translations, the latter
+  handled in `port.mapping`), sidebar's `right-*` (the `end-*` translation),
+  the button/toggle/tabs/badge/pagination `pl-*`/`pr-*` cluster (`## nova
+  density`'s icon-adjacent-padding ADAPT, which substitutes nova's number into
+  this port's `has-[>svg]:px-*` selector), lyra/mira tabs-trigger's
+  `group-data-vertical/tabs:py-*` (tabs' unshipped orientation), and a family of
+  `!`-suffixed values this port carries unsuffixed where nothing contests the
+  property (button-group's corner restore, command/command-item/toast radii,
+  luma/rhea tabs-trigger's `border-transparent`, sidebar-menu-button's
+  `p-2`/`size-8`). One of that last family is worth naming because it is an
+  upstream ONE-OFF rather than a house translation: `.cn-menubar-item`'s
+  `data-[variant=destructive]:*:[svg]:text-destructive!` carries a `!` that
+  `.cn-dropdown-menu-item`'s and `.cn-context-menu-item`'s otherwise-identical
+  token does not. This port's three recipes are uniform and unsuffixed, matching
+  upstream's dropdown/context exactly; the `!` is inert in this port's shape
+  anyway, since the variant lives on its own slot class
+  (`.gsxui-recipe-menubar-item-variant-destructive > svg`, (0,1,1)) and nothing
+  on `.gsxui-recipe-menubar-item` sets a descendant svg colour for it to beat —
+  this port carries none of the `[&_svg:not([class*='text-'])]:text-muted-
+  foreground` that would. Left alone deliberately; same maintainer call as the
+  two bases-vs-new-york-v4 disagreements the 2026-10-26 entry records.
+  The pin is therefore again deliberately NOT advanced — the same call the
+  2026-10-19, 2026-10-26, 2026-11-09 and 2026-11-23 drift-fix passes made, and
+  for the same reason: the headers name the commit the BULK of each sheet's
+  tokens were taken from, and a bump across all 440 (the 2026-08-24 precedent)
+  records a verified-clean re-read of every file, not a hand port of one rule.
+  `## input-group`'s entry names HEAD as the provenance of the tokens added here.
 - NOTE (do not re-port to fix drift): `stylegen port` is a bootstrapping tool,
   not an idempotent regenerator. Its carry policy works at whole-rule
   granularity, so re-running it over today's tree silently drops the

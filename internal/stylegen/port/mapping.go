@@ -65,18 +65,38 @@ func SectionComponent(mark string) (component string, ok bool) {
 	return strings.ToLower(strings.ReplaceAll(mark, " ", "-")), true
 }
 
-// Ignored reports classes skipped by policy: React-Aria's shadow rules.
-// These duplicate a component's primary rules under React Aria's own
-// data-* attribute vocabulary (data-selected instead of data-checked, and
-// so on) rather than Tailwind's native data-[attr=value] arbitrary variant,
-// so they carry no information the primary rule doesn't already have. They
-// appear both inline within a component's own MARK section (e.g. Select's
-// cn-select-value-aria, cn-select-item-aria, cn-select-empty-aria) and in
-// the trailing "React Aria" section (already excluded by SectionComponent
-// above) — matching by suffix catches both regardless of which section a
+// Ignored reports classes skipped by policy: the per-BASE shadow rules.
+// Upstream's 8 style sheets are shared by every base in
+// apps/v4/registry/bases/ (radix, base, aria, ui-sdk), and a base whose
+// primitives expose a different attribute vocabulary gets a suffixed
+// DUPLICATE of a rule that already exists unsuffixed for the others. Those
+// duplicates carry no information the primary rule doesn't already have, so
+// the porter skips them by suffix. Two families exist:
+//
+//   - "-aria" (React Aria): restates a component's primary rules under
+//     React Aria's own data-* vocabulary (data-selected instead of
+//     data-checked, and so on) rather than Tailwind's native
+//     data-[attr=value] arbitrary variant. Appears both inline within a
+//     component's own MARK section (e.g. Select's cn-select-value-aria,
+//     cn-select-item-aria, cn-select-empty-aria) and in the trailing
+//     "React Aria" section (already excluded by SectionComponent above).
+//
+//   - "-ui-sdk" (UI SDK, added upstream 2026-12 in 05e7346 "feat: add UI SDK
+//     as a base"): restates rules for the ui-sdk base, whose popups render
+//     IN PLACE rather than in a portal and whose highlight vocabulary is
+//     data-highlighted instead of data-focused. Covers
+//     cn-command-item-ui-sdk and cn-command-shortcut-ui-sdk (data-focused ->
+//     data-highlighted), cn-button-group-orientation-{horizontal,vertical}-
+//     ui-sdk (the unsuffixed end-child corner selector plus a :not([popover])
+//     arm, so an in-place popup child isn't mistaken for the row's end), and
+//     cn-tabs-trigger-ui-sdk. gsxui follows the radix base (## upstream style
+//     pin), so every one of these has an unsuffixed counterpart this port
+//     already carries.
+//
+// Matching by suffix catches both families regardless of which section a
 // rule physically lives in.
 func Ignored(class string) bool {
-	return strings.HasSuffix(class, "-aria")
+	return strings.HasSuffix(class, "-aria") || strings.HasSuffix(class, "-ui-sdk")
 }
 
 // styleInvariantComponents take the same recipe in every style: no upstream
