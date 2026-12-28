@@ -589,6 +589,44 @@ The Base UI (`@base-ui/react`) filtered listbox (`registry/new-york-v4/ui/combob
   `.cn-*` to `.gsxui-recipe-*` BY NAME, and `cn-input-group-input` has no
   same-named recipe slot (gsxui calls it `input-group-control`), so the rule was
   never compared at all.
+- PORT (nested-popover state guard, 2026-12-28, upstream `db0811d` at HEAD
+  `7d685c2b` — a real drift, and the first non-additive style-sheet change since
+  the pin): upstream gated every one of `.cn-input-group`'s `:has()` STATE hooks
+  behind `[&:not(:has([popover]_<the hook's own inner selector>))]`, in all 8
+  sheets. The bug it fixes is upstream's own commit message: "UI SDK popups render
+  in place, so a popover opened from an InputGroupAddon sits inside the group. Its
+  fields matched the group's :has() focus, invalid and disabled hooks."
+  THIS PORT HAS THE SAME BUG, by a different route and for the same reason: gsxui
+  reaches the top layer through the NATIVE popover API (`## animations`), and
+  `showPopover()` promotes an element for PAINT only — it never moves it in the
+  DOM, so `:has()` keeps matching straight through an open popup. Every
+  popover-based part this port ships (dropdown, context-menu, menubar,
+  navigation-menu, popover, select, combobox, hover-card, tooltip) is authored as
+  a DOM descendant of its own root wrapper, so a `<ui.DropdownMenu>` placed in an
+  `<ui.InputGroupAddon>` — exactly the composition upstream's #12990 reports — puts
+  a `[popover]` subtree inside the group. The realistic hit is `has-disabled:`,
+  which is unqualified: ONE `<ui.DropdownMenuItem disabled>` inside such a menu
+  (a real `disabled` attribute, forwarded through `attrs`) dimmed the entire input
+  group to `opacity-50` + `bg-input/50` and, in dark mode, `bg-input/80`, with the
+  menu merely PRESENT and closed. `has-[[aria-invalid=true]]:` has the same shape
+  for a popup hosting an invalid field, and the focus-visible hook for a nested
+  InputGroup (`ComboboxContent` hosting a `ComboboxInput`, the composition
+  `[[data-gsxui-slot-combobox-content]_&]` already exists for). Ported with this
+  port's two standing input-group translations:
+  `[data-slot=input-group-control]` -> `[data-gsxui-slot-input-group-control]`,
+  and upstream's `[data-slot][aria-invalid=true]` -> the bare `[aria-invalid=true]`
+  this rule's outer half has always used (gsxui has no single `data-slot`
+  attribute to qualify with — the slots are separate presence markers). Guard
+  counts match upstream exactly, per style: 7 (luma, maia, mira, rhea, vega),
+  10 (lyra, nova — the two sheets that also carry the `has-disabled:` triple) and
+  3 (sera, whose rule is border-bottom only). The unguarded `has-*` tokens are
+  left unguarded, as upstream leaves them: `has-data-[align=*]`, `has-[textarea]`,
+  `has-[>[data-align=*]]` and `has-[>textarea]` are STRUCTURE hooks keyed on the
+  group's own children, not state hooks reaching for a field.
+- GAP (the same commit's JS half, already ledgered): `db0811d` also teaches
+  `InputGroupAddon` to "skip the addon's focus handoff for clicks inside a popup it
+  contains". That handoff is the `onClick` this port never had — see the GAP entry
+  above — so there is nothing here to guard.
 
 ## item
 - FIX (`role="listitem"`, issue #47): `ItemGroup` is `role="list"` and shadcn's `Item` has no role, so the list owned each Item's buttons directly (`aria-required-children`). `ItemGroup` marks the render `ctx` and an `Item` under it renders `role="listitem"`; a standalone Item, or one nested in a grouped Item's content, renders none (`aria-required-parent`). A caller's `role` replaces it.
